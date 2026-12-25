@@ -1,4 +1,10 @@
 import { BAN_KEY_MAX_TTL_SECONDS, getBanKeyTtl } from './ban.util';
+import {
+  buildSearchPath,
+  getDatabaseSchema,
+  getPoolSearchPathOptions,
+  quoteSchemaIdentifier,
+} from './database-url.util';
 import { getDaysDifference } from './date.util';
 import { normalizeEmail } from './email.util';
 
@@ -34,6 +40,46 @@ describe('getDaysDifference', () => {
       const yesterday = new Date(2026, 0, day - 1, 12);
       expect(getDaysDifference(today, yesterday)).toBe(1);
     }
+  });
+});
+
+describe('getDatabaseSchema', () => {
+  it('reads the schema query parameter from DATABASE_URL', () => {
+    expect(
+      getDatabaseSchema(
+        'postgresql://user:pass@host:5432/postgres?schema=fishing',
+      ),
+    ).toBe('fishing');
+  });
+
+  it("defaults to 'public' without a schema parameter", () => {
+    expect(getDatabaseSchema('postgresql://user:pass@host:5432/postgres')).toBe(
+      'public',
+    );
+    expect(
+      getDatabaseSchema('postgresql://user:pass@host:5432/postgres?schema='),
+    ).toBe('public');
+  });
+
+  it("defaults to 'public' for missing or malformed URLs", () => {
+    expect(getDatabaseSchema(undefined)).toBe('public');
+    expect(getDatabaseSchema(null)).toBe('public');
+    expect(getDatabaseSchema('not a url')).toBe('public');
+  });
+});
+
+describe('pool search_path helpers', () => {
+  it('quotes schema identifiers, doubling embedded quotes', () => {
+    expect(quoteSchemaIdentifier('fishing')).toBe('"fishing"');
+    expect(quoteSchemaIdentifier('we"ird')).toBe('"we""ird"');
+  });
+
+  it('puts the DATABASE_URL schema first, public as fallback', () => {
+    expect(buildSearchPath('fishing')).toBe('"fishing",public');
+    expect(buildSearchPath('public')).toBe('public');
+    expect(getPoolSearchPathOptions('fishing')).toBe(
+      '-c search_path="fishing",public',
+    );
   });
 });
 

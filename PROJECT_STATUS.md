@@ -1,6 +1,6 @@
 # PROJECT_STATUS.md — состояние проекта Fishoria
 
-_Обновлено: 2026-12-25. Правила для агентов — в `AGENTS.md` (обновлять этот файл после каждой задачи)._
+_Обновлено: 2026-12-26. Правила для агентов — в `AGENTS.md` (обновлять этот файл после каждой задачи)._
 
 ## Что уже сделано
 
@@ -23,7 +23,12 @@ _Обновлено: 2026-12-25. Правила для агентов — в `AG
   `SUPABASE_URL` + `SUPABASE_SERVICE_ROLE_KEY`; без них сервер стартует, загрузки аватаров
   возвращают `null` (эндпоинт аватара ответит ошибкой, остальное работает).
 - **Postgres**: `POOLER_DATABASE_URL` больше не обязателен — Prisma падает обратно на
-  `DATABASE_URL`, достаточно одного локального Postgres.
+  `DATABASE_URL`, достаточно одного локального Postgres. Схема БД читается из параметра
+  `?schema=` в `DATABASE_URL` (дефолт `public`) и передаётся в `PrismaPg` явно — иначе
+  рантайм-адаптер игнорирует URL и ищет таблицы в `public` (фикс для сидера и сервиса).
+  Дополнительно пулу `pg` задаётся `search_path` через startup-`options`
+  (`-c search_path="<schema>",public`), иначе сырой SQL (`$executeRaw`/`$queryRaw`,
+  лок `SELECT ... FROM player_profiles FOR UPDATE`) падал с `42P01` в `public`.
 - **Куки**: `COOKIE_DOMAIN=.example.com` (старый плейсхолдер из `.env.example`) в схеме
   окружения превращается в «домен не задавать»; для localhost куки host-only.
 - **Язык при регистрации**: `language` в `register.dto.ts` — любая строка, дефолт `'en'`.
@@ -108,3 +113,20 @@ JWT_SECRET=<strong-secret>
   стартовая схема принимает только `DATABASE_URL` + `JWT_SECRET`, `.example.com` в куках срезается,
   легаси-переменные игнорируются; запрещённые модули (`game/`, `inventory/`, `shop/`, `player/`, `quest/`,
   `achievements/`, `news/`, схема `fish_catches`/`lake_statistics`, `online_server/`) — без изменений.
+- **2026-12-26** — Схема БД из `DATABASE_URL`: добавлен `server/src/common/utils/database-url.util.ts`
+  (`getDatabaseSchema`, параметр `schema`, дефолт `'public'`); `new PrismaPg(pool, { schema })` теперь
+  в обоих местах создания адаптера — `server/src/common/prisma/prisma.service.ts` и
+  `server/src/common/seeding/seed.ts`. Причина: `prisma db push` создаёт таблицы в схеме из
+  `?schema=fishing`, а `PrismaPg` игнорировал этот параметр URL и искал таблицы в `public`
+  (`The table public.news does not exist` при сиде). Проверка: `yarn prisma:seed` ✅ (news, quests,
+  achievements), тесты сервера — 7 сьютов / 36 тестов ✅ (добавлены тесты парсера схемы),
+  `yarn build` в `server/` ✅.
+- **2026-12-26** — `search_path` для сырого SQL: `getPoolSearchPathOptions` /
+  `buildSearchPath` в `database-url.util.ts`; пулы `pg` в `prisma.service.ts` и `seed.ts`
+  создаются с `options: '-c search_path="<schema>",public'` (startup-параметр применяется
+  до первого запроса, без гонок на connect). Причина: `$executeRaw`-локи
+  `SELECT 1 FROM player_profiles ... FOR UPDATE` (10 мест в game/inventory/shop/player/quest —
+  жёсткого `public.` нигде нет, SQL менять не пришлось) падали `42P01 relation
+  "player_profiles" does not exist`, т.к. без `search_path` таблицы искались в `public`.
+  Проверка: `yarn build` ✅, тесты — 38 ✅; живая проверка собранного `PrismaService` против
+  Supabase: `SHOW search_path` → `"fishing",public`, тот же lock-запрос в транзакции ✅.
