@@ -1,67 +1,45 @@
-import { Logger } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
-
 import { RedisService } from './redis.service';
 
 /**
- * Only the network is faked. The Upstash client parses stored JSON on its own,
- * and these tests are about how the helpers cope with exactly that.
+ * The service is now a plain in-memory Map: no network to fake, so these
+ * tests pin the contract callers rely on (JSON round-trip, TTL, del).
  */
-describe('RedisService cache helpers', () => {
-  const service = new RedisService({
-    get: (key: string) =>
-      key.endsWith('URL') ? 'https://redis.test' : 'token',
-  } as unknown as ConfigService);
-
-  const fetchMock = jest.fn();
-  const realFetch = global.fetch;
-
-  const answer = (result: string | null) =>
-    fetchMock.mockResolvedValue(
-      Response.json([
-        { result: result && Buffer.from(result).toString('base64') },
-      ]),
-    );
-  const fail = () =>
-    fetchMock.mockResolvedValue(
-      Response.json({ error: 'down' }, { status: 400 }),
-    );
+describe('RedisService (in-memory)', () => {
+  let service: RedisService;
 
   beforeEach(() => {
-    fetchMock.mockReset();
-    global.fetch = fetchMock;
-    jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
-  });
-  afterEach(() => {
-    global.fetch = realFetch;
-    jest.restoreAllMocks();
+    service = new RedisService();
   });
 
   it('reads back what was stored as JSON', async () => {
-    answer(JSON.stringify([{ id: 'q1', title: 'Щука' }]));
+    await service.setCached('key', [{ id: 'q1', title: 'Щука' }], 60);
+
     await expect(service.getCached('key')).resolves.toEqual([
       { id: 'q1', title: 'Щука' },
     ]);
   });
 
-  it('treats a missing key, a broken value and a failure as a miss', async () => {
-    answer(null);
-    await expect(service.getCached('key')).resolves.toBeNull();
-    answer('{oops');
-    await expect(service.getCached('key')).resolves.toBeNull();
-    fail();
-    await expect(service.getCached('key')).resolves.toBeNull();
+  it('treats a missing key and a non-JSON raw value as a miss', async () => {
+    await expect(service.getCached('missing')).resolves.toBeNull();
+
+    await service.set('raw', 'not-json');
+    await expect(service.getCached('raw')).resolves.toBeNull();
+    // ...but the raw string itself is still readable via get().
+    await expect(service.get('raw')).resolves.toBe('not-json');
   });
 
-  it('stores JSON with a TTL and does not throw when the write fails', async () => {
-    answer('OK');
-    await service.setCached('key', [1], 60);
-    const [, request] = fetchMock.mock.calls[0] as [string, { body: string }];
-    expect(request.body).toContain(
-      JSON.stringify(['set', 'key', '[1]', 'ex', 60]),
-    );
+  it('expires entries after their TTL', async () => {
+    await service.setCached('key', [1], 0);
+    await expect(service.getCached('key')).resolves.toBeNull();
 
-    fail();
-    await expect(service.setCached('key', [1], 60)).resolves.toBeUndefined();
+    await service.set('ban:1', 'spam', { ex: 0 });
+    await expect(service.get('ban:1')).resolves.toBeNull();
+  });
+
+  it('deletes entries and reports how many were removed', async () => {
+    await service.set('ban:1', 'spam');
+    await expect(service.del('ban:1')).resolves.toBe(1);
+    await expect(service.del('ban:1')).resolves.toBe(0);
+    await expect(service.get('ban:1')).resolves.toBeNull();
   });
 });

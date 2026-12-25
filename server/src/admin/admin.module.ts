@@ -7,10 +7,9 @@ import { AdminEntity } from './entities/admin.entity';
 
 import { PrismaModule } from '../common/prisma/prisma.module';
 import { RedisModule } from '../common/redis/redis.module';
-import { MailModule } from '../mail/mail.module';
 
 @Module({
-  imports: [PrismaModule, RedisModule, MailModule],
+  imports: [PrismaModule, RedisModule],
   controllers: [AdminController],
   providers: [AdminService, AdminEntity],
   exports: [AdminService],

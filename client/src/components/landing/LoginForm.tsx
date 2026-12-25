@@ -11,7 +11,6 @@ import { emailRules, requiredRules } from '@/common/utils/auth-rules.util';
 import { AuthField } from './AuthField';
 import { AuthForm } from './AuthForm';
 import { AuthNotice } from './AuthNotice';
-import { GoogleButton } from './GoogleButton';
 import { PasswordField } from './PasswordField';
 import { ResendActivation } from './ResendActivation';
 
@@ -75,7 +74,6 @@ export const LoginForm = ({
       {error && (
         <AuthNotice type="error">{getAuthErrorText(t, error)}</AuthNotice>
       )}
-      {isAuthError(error, 'googleAccount') && <GoogleButton />}
       {isAuthError(error, 'emailNotActivated') && variables && (
         <ResendActivation email={variables.email} />
       )}

@@ -6,22 +6,32 @@ const AVATARS_BUCKET = 'avatars';
 
 @Injectable()
 export class SupabaseStorageService {
-  private readonly supabase: SupabaseClient;
+  // Null when Supabase is not configured: the server must start and serve
+  // everything else on a local/community setup without these credentials.
+  private readonly supabase: SupabaseClient | null;
   private readonly logger = new Logger(SupabaseStorageService.name);
 
   constructor(private readonly configService: ConfigService) {
-    const url = this.configService.get<string>('SUPABASE_URL')!;
+    const url = this.configService.get<string>('SUPABASE_URL');
     const serviceKey = this.configService.get<string>(
       'SUPABASE_SERVICE_ROLE_KEY',
-    )!;
+    );
 
-    this.supabase = createClient(url, serviceKey);
+    this.supabase = url && serviceKey ? createClient(url, serviceKey) : null;
+
+    if (!this.supabase) {
+      this.logger.warn(
+        'Supabase Storage is not configured (SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY): avatar uploads are disabled',
+      );
+    }
   }
 
   async uploadAvatarFromUrl(
     userId: string,
     imageUrl: string,
   ): Promise<string | null> {
+    if (!this.supabase) return null;
+
     try {
       const response = await fetch(imageUrl);
 
@@ -70,6 +80,8 @@ export class SupabaseStorageService {
     buffer: Buffer,
     contentType: string,
   ): Promise<string | null> {
+    if (!this.supabase) return null;
+
     try {
       const ext = contentType.includes('png')
         ? 'png'

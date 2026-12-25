@@ -4,7 +4,6 @@ import { JwtModule } from '@nestjs/jwt';
 import { PassportModule } from '@nestjs/passport';
 import ms from 'ms';
 
-import { GoogleStrategy } from './strategies/google.strategy';
 import { JwtStrategy } from './strategies/jwt.strategy';
 import { LocalStrategy } from './strategies/local.strategy';
 
@@ -30,12 +29,6 @@ import { AuthEntity } from './entities/auth.entity';
     }),
   ],
   controllers: [AuthController],
-  providers: [
-    AuthService,
-    GoogleStrategy,
-    JwtStrategy,
-    LocalStrategy,
-    AuthEntity,
-  ],
+  providers: [AuthService, JwtStrategy, LocalStrategy, AuthEntity],
 })
 export class AuthModule {}

@@ -17,17 +17,14 @@ import type { Request, Response } from 'express';
 import ms from 'ms';
 
 import { AuthService } from './auth.service';
-import { GoogleAuthGuard } from './guards/google-auth.guard';
 import { RolesGuard } from './guards/roles.guard';
 import { Roles } from './decorators/roles.decorator';
-import { GoogleAuthPayloadDto } from './dto/google-payload.dto';
 import { RegisterDto } from './dto/register.dto';
 import { ForgotPasswordDto } from './dto/forgot-password.dto';
 import { ResetPasswordDto } from './dto/reset-password.dto';
 import { LoginDto } from './dto/login.dto';
 import { ResendActivationDto } from './dto/resend-activation.dto';
 import { VerifyResetTokenDto } from './dto/verify-reset-token.dto';
-import { normalizeLanguage } from '../common/utils/language.util';
 
 @Controller('auth')
 export class AuthController {
@@ -35,41 +32,6 @@ export class AuthController {
     private readonly authService: AuthService,
     private readonly configService: ConfigService,
   ) {}
-
-  @Get('google')
-  @UseGuards(GoogleAuthGuard)
-  async googleAuth() {}
-
-  @Get('google/callback')
-  @UseGuards(GoogleAuthGuard)
-  async googleAuthRedirect(@Req() req: Request, @Res() res: Response) {
-    try {
-      const internalUser = await this.authService.validateOAuthUser(
-        req.user as GoogleAuthPayloadDto,
-        normalizeLanguage(req.query.state),
-      );
-
-      const { access_token, refresh_token } = await this.authService.login(
-        internalUser,
-        req.headers['user-agent'],
-        req.ip,
-      );
-
-      this.setCookies(res, access_token, refresh_token);
-
-      res.redirect(this.configService.get<string>('CLIENT_URL')!);
-    } catch (error: unknown) {
-      const clientUrl = this.configService.get<string>('CLIENT_URL');
-
-      if (error instanceof UnauthorizedException) {
-        return res.redirect(
-          `${clientUrl}/welcome?error=${encodeURIComponent(error.message)}`,
-        );
-      }
-
-      res.redirect(`${clientUrl}/welcome?error=landing.auth.errors.generic`);
-    }
-  }
 
   @Post('refresh')
   @Throttle({ default: { limit: 10, ttl: 60000 } })

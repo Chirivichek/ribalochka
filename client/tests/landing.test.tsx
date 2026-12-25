@@ -240,11 +240,11 @@ describe('sign-in card', () => {
         },
       },
     ]);
-    expect(pageText()).toContain(text.mailSent.title);
-    expect(pageText()).toContain(text.auth.resendActivation);
+    // No activation email anymore: registration lands on the login form.
+    expect(pageText()).toContain(text.login.title);
   });
 
-  it('says why the way through Google failed', () => {
+  it('says why signing in failed', () => {
     renderApp(<Card />, { url: `/?error=${keyOf('emailNotActivated')}` });
     expect(find('[role=alert]').textContent).toBe(errors.emailNotActivated);
   });

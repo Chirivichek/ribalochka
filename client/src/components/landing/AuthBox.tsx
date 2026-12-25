@@ -12,7 +12,6 @@ import { translateAuthMessage } from '@/common/utils/auth-error.util';
 
 import { AuthNotice } from './AuthNotice';
 import { ForgotPasswordForm } from './ForgotPasswordForm';
-import { GoogleButton } from './GoogleButton';
 import { LegalNotice } from './LegalNotice';
 import { LoginForm } from './LoginForm';
 import { MailSent } from './MailSent';
@@ -105,9 +104,6 @@ export const AuthBox = ({ mode, onModeChange }: AuthBoxProps) => {
             {t('landing.auth.register')}
           </DefaultButton>
 
-          <p className={styles.divider}>{t('landing.auth.or')}</p>
-
-          <GoogleButton />
           <LegalNotice />
         </div>
       )}
@@ -129,7 +125,8 @@ export const AuthBox = ({ mode, onModeChange }: AuthBoxProps) => {
         <RegisterForm
           onBack={() => onModeChange('selection')}
           onLogin={() => onModeChange('login')}
-          onSuccess={handleMailSent('activation')}
+          // No activation email anymore: the account is active at once.
+          onSuccess={() => onModeChange('login')}
         />
       )}
 

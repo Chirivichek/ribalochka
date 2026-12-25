@@ -1,9 +1,8 @@
-import { ExecutionContext, UnauthorizedException } from '@nestjs/common';
+import { UnauthorizedException } from '@nestjs/common';
 import * as bcrypt from 'bcrypt';
 
 import { AuthEntity } from './entities/auth.entity';
 import { AuthService } from './auth.service';
-import { GoogleAuthGuard } from './guards/google-auth.guard';
 
 type AuthServiceDeps = ConstructorParameters<typeof AuthService>;
 
@@ -13,7 +12,6 @@ describe('AuthService', () => {
       get: jest.fn().mockResolvedValue(null),
       set: jest.fn().mockResolvedValue('OK'),
     };
-    const mail = { sendActivationMail: jest.fn().mockResolvedValue(undefined) };
     const authEntity = {
       cleanUpRefreshTokens: jest.fn().mockResolvedValue(undefined),
       createRefreshToken: jest.fn().mockResolvedValue({ token: 'new-refresh' }),
@@ -24,11 +22,9 @@ describe('AuthService', () => {
       { sign: () => 'access' } as unknown as AuthServiceDeps[0],
       { get: () => '7d' } as unknown as AuthServiceDeps[1],
       redis as unknown as AuthServiceDeps[2],
-      {} as AuthServiceDeps[3],
-      mail as unknown as AuthServiceDeps[4],
-      authEntity as unknown as AuthServiceDeps[5],
+      authEntity as unknown as AuthServiceDeps[3],
     );
-    return { service, redis, mail, authEntity };
+    return { service, redis, authEntity };
   };
 
   const savedToken = {
@@ -97,40 +93,12 @@ describe('AuthService', () => {
       language: 'en',
     });
     expect(createUser).toHaveBeenCalledWith(
-      expect.objectContaining({ email: 'new@b.c' }),
+      expect.objectContaining({
+        email: 'new@b.c',
+        // Registered accounts are active immediately (no activation email).
+        isActivated: true,
+      }),
     );
-  });
-
-  it('gives a new Google account the language of the site', async () => {
-    const createUser = jest.fn().mockResolvedValue({ id: 'id' });
-    const { service } = setup({
-      findUserByGoogleOrEmail: jest.fn().mockResolvedValue(null),
-      createUser,
-    });
-
-    await service.validateOAuthUser(
-      { googleId: 'google-id', email: 'new@b.c', displayName: 'Fisher' },
-      'uk',
-    );
-    expect(createUser).toHaveBeenCalledWith(
-      expect.objectContaining({ language: 'uk' }),
-    );
-  });
-});
-
-describe('GoogleAuthGuard', () => {
-  const askGoogle = (query: Record<string, unknown>) =>
-    new GoogleAuthGuard().getAuthenticateOptions({
-      switchToHttp: () => ({ getRequest: () => ({ query }) }),
-    } as unknown as ExecutionContext);
-
-  it('takes the language of the site to Google and back', () => {
-    expect(askGoogle({ lang: 'uk' })).toEqual({ state: 'uk' });
-  });
-
-  it('takes nothing else from the address', () => {
-    expect(askGoogle({ lang: '<script>' })).toEqual({ state: 'en' });
-    expect(askGoogle({})).toEqual({ state: 'en' });
   });
 });
 

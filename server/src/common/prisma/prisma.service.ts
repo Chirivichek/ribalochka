@@ -12,7 +12,10 @@ export class PrismaService
   private pool: Pool;
 
   constructor(configService: ConfigService) {
-    const connectionString = configService.get<string>('POOLER_DATABASE_URL');
+    // Local setups only set DATABASE_URL; the pooler URL is for hosted setups.
+    const connectionString =
+      configService.get<string>('POOLER_DATABASE_URL') ??
+      configService.get<string>('DATABASE_URL');
     const pool = new Pool({
       connectionString,
       max: 20,

@@ -20,13 +20,6 @@ export class AuthService {
     return response;
   }
 
-  /** `language`: the one a new account gets. */
-  static googleLogin(language: string) {
-    sessionStorage.removeItem('loggedOut');
-
-    window.location.href = `${import.meta.env.VITE_API_URL}/auth/google?lang=${language}`;
-  }
-
   static async logout() {
     const response = await $mainApi.post<{ success: boolean; message: string }>(
       '/auth/logout',

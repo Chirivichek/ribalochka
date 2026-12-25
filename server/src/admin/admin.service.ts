@@ -7,7 +7,6 @@ import * as fs from 'fs';
 import * as path from 'path';
 import type { marked as MarkedType } from 'marked';
 
-import { MailService } from '../mail/mail.service';
 import { RedisService } from '../common/redis/redis.service';
 import { getBanKeyTtl } from '../common/utils/ban.util';
 
@@ -18,7 +17,6 @@ export class AdminService {
   constructor(
     private readonly adminEntity: AdminEntity,
     private readonly redis: RedisService,
-    private readonly mailService: MailService,
   ) {}
 
   async banUser(
@@ -50,13 +48,6 @@ export class AdminService {
 
     await this.adminEntity.deleteRefreshTokensByUser(userId);
 
-    const user = await this.adminEntity.findUserById(userId);
-    if (user) {
-      this.mailService
-        .sendBanMail(user.email, reason, user.language)
-        .catch((e) => console.error(e));
-    }
-
     return ban;
   }
 
@@ -66,13 +57,6 @@ export class AdminService {
       throw new BadRequestException('User is not currently banned');
     }
     await this.redis.del(`ban:${userId}`);
-
-    const user = await this.adminEntity.findUserById(userId);
-    if (user) {
-      this.mailService
-        .sendUnbanMail(user.email, user.language)
-        .catch((e) => console.error(e));
-    }
   }
 
   async isUserBanned(userId: string) {

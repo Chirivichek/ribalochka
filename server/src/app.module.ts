@@ -11,7 +11,6 @@ import { InventoryModule } from './inventory/inventory.module';
 import { GameModule } from './game/game.module';
 import { NewsModule } from './news/news.module';
 import { QuestModule } from './quest/quest.module';
-import { MailModule } from './mail/mail.module';
 import { PrismaModule } from './common/prisma/prisma.module';
 import { RedisModule } from './common/redis/redis.module';
 import { AchievementsModule } from './achievements/achievements.module';
@@ -39,7 +38,6 @@ import { validateEnv } from './common/configs/env.validation';
     PrismaModule,
     RedisModule,
     SupabaseModule,
-    MailModule,
     ShopModule,
     AuthModule,
     AdminModule,
