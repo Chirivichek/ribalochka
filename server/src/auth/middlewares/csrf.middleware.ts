@@ -3,6 +3,8 @@ import { Request, Response, NextFunction } from 'express';
 import { randomBytes } from 'crypto';
 import { ConfigService } from '@nestjs/config';
 
+import { getCookieOptions } from '../../common/utils/cookie.util';
+
 @Injectable()
 export class CsrfMiddleware implements NestMiddleware {
   constructor(private readonly configService: ConfigService) {}
@@ -15,10 +17,7 @@ export class CsrfMiddleware implements NestMiddleware {
 
       res.cookie('XSRF-TOKEN', token, {
         httpOnly: false, // Must be false so Axios can read it
-        secure: isProd,
-        sameSite: isProd ? 'none' : 'lax',
-        ...(cookieDomain && { domain: cookieDomain }),
-        path: '/',
+        ...getCookieOptions(isProd, cookieDomain),
       });
     }
     next();

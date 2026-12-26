@@ -130,3 +130,12 @@ JWT_SECRET=<strong-secret>
   "player_profiles" does not exist`, т.к. без `search_path` таблицы искались в `public`.
   Проверка: `yarn build` ✅, тесты — 38 ✅; живая проверка собранного `PrismaService` против
   Supabase: `SHOW search_path` → `"fishing",public`, тот же lock-запрос в транзакции ✅.
+- **2026-12-26** — Продакшн-фиксы консоли браузера (Cloudflare Workers + Heroku):
+  (1) куки — общий `getCookieOptions` (`server/src/common/utils/cookie.util.ts`): в production
+  `SameSite=None; Secure; Partitioned; Path=/` для `Authentication`, `Refresh` и `XSRF-TOKEN`
+  (`httpOnly: false` сохранён — читает клиентский JS), те же атрибуты у `clearCookie` при logout;
+  вне production прежние `Lax` host-only куки. (2) клиентский перехватчик 401: явная проверка
+  `!url.includes('/auth/refresh')` рядом с существующим `_retry` — рефреш максимум один раз на запрос.
+  (3) роутер: `HydrateFallback` на корневом роуте — лёгкий спиннер на тёмном фоне (`#020617`),
+  предупреждение React Router убрано. Проверка: `yarn build` в `server/` ✅ и в `client/` ✅,
+  тесты сервера — 41 ✅, клиента — 474 ✅; `server/Procfile`, `start:prod` и build-скрипт не тронуты.

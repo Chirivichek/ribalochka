@@ -8,6 +8,31 @@ import { PageLayout } from '@/layouts/PageLayout';
 
 import * as Pages from './pages';
 
+import spinnerStyles from '@/components/UI/Spinner/Spinner.module.css';
+
+/**
+ * Shown while a lazy route chunk is on its way (without it React Router
+ * warns "No HydrateFallback element provided" and renders nothing).
+ * Deliberately tiny: one spinner on the game's dark background.
+ */
+const RouteHydrateFallback = () => (
+  <div
+    role="status"
+    aria-label="Loading"
+    style={{
+      minHeight: '100dvh',
+      display: 'grid',
+      placeItems: 'center',
+      backgroundColor: 'var(--clr-bg, #020617)',
+    }}
+  >
+    <div
+      className={`${spinnerStyles.spinner} ${spinnerStyles.lg}`}
+      aria-hidden="true"
+    />
+  </div>
+);
+
 export const router = createBrowserRouter([
   {
     path: '/server-unavailable',
@@ -21,6 +46,7 @@ export const router = createBrowserRouter([
   {
     path: '/',
     element: <AuthLayout />,
+    HydrateFallback: RouteHydrateFallback,
     errorElement: <ErrorElement />,
     children: [
       {

@@ -205,7 +205,14 @@ const authInterceptors = (axiosInstance: AxiosInstance) => {
         return Promise.reject(error);
       }
 
-      if (error.response.status === 401 && !originalRequest._retry) {
+      // Refresh at most once per request: `_retry` stops a second 401 on
+      // the retried call from looping, and a 401 from /auth/refresh itself
+      // must never trigger another refresh.
+      if (
+        error.response.status === 401 &&
+        !originalRequest._retry &&
+        !originalRequest.url?.includes('/auth/refresh')
+      ) {
         if (store.getState().auth.isLoggedOut) {
           return Promise.reject(error);
         }

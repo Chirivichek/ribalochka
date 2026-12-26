@@ -25,6 +25,7 @@ import { ResetPasswordDto } from './dto/reset-password.dto';
 import { LoginDto } from './dto/login.dto';
 import { ResendActivationDto } from './dto/resend-activation.dto';
 import { VerifyResetTokenDto } from './dto/verify-reset-token.dto';
+import { getCookieOptions } from '../common/utils/cookie.util';
 
 @Controller('auth')
 export class AuthController {
@@ -193,21 +194,18 @@ export class AuthController {
     )!;
 
     const jwtMs = ms(jwtExp as ms.StringValue);
+    const cookieOptions = getCookieOptions(isProd, cookieDomain);
 
     res.cookie('Authentication', accessToken, {
       httpOnly: true,
-      secure: isProd,
       maxAge: jwtMs,
-      sameSite: isProd ? 'none' : 'lax',
-      ...(cookieDomain && { domain: cookieDomain }),
+      ...cookieOptions,
     });
 
     res.cookie('Refresh', refreshToken, {
       httpOnly: true,
-      secure: isProd,
       maxAge: ms(refreshExp as ms.StringValue),
-      sameSite: isProd ? 'none' : 'lax',
-      ...(cookieDomain && { domain: cookieDomain }),
+      ...cookieOptions,
     });
   }
 
@@ -215,18 +213,19 @@ export class AuthController {
     const isProd = this.configService.get('NODE_ENV') === 'production';
     const cookieDomain = this.configService.get<string>('COOKIE_DOMAIN');
 
+    // Same attributes as setCookies (path/domain/sameSite/secure/
+    // partitioned), otherwise the browser treats these as different
+    // cookies and the session cookie survives logout.
+    const cookieOptions = getCookieOptions(isProd, cookieDomain);
+
     res.clearCookie('Authentication', {
       httpOnly: true,
-      secure: isProd,
-      sameSite: isProd ? 'none' : 'lax',
-      ...(cookieDomain && { domain: cookieDomain }),
+      ...cookieOptions,
     });
 
     res.clearCookie('Refresh', {
       httpOnly: true,
-      secure: isProd,
-      sameSite: isProd ? 'none' : 'lax',
-      ...(cookieDomain && { domain: cookieDomain }),
+      ...cookieOptions,
     });
   }
 }

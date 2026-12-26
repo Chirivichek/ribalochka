@@ -1,4 +1,5 @@
 import { BAN_KEY_MAX_TTL_SECONDS, getBanKeyTtl } from './ban.util';
+import { getCookieOptions } from './cookie.util';
 import {
   buildSearchPath,
   getDatabaseSchema,
@@ -80,6 +81,30 @@ describe('pool search_path helpers', () => {
     expect(getPoolSearchPathOptions('fishing')).toBe(
       '-c search_path="fishing",public',
     );
+  });
+});
+
+describe('getCookieOptions', () => {
+  it('marks production cookies cross-site and partitioned (CHIPS)', () => {
+    expect(getCookieOptions(true, '.fishoria.online')).toEqual({
+      secure: true,
+      sameSite: 'none',
+      partitioned: true,
+      domain: '.fishoria.online',
+      path: '/',
+    });
+  });
+
+  it('keeps localhost cookies plain lax host cookies', () => {
+    expect(getCookieOptions(false)).toEqual({
+      secure: false,
+      sameSite: 'lax',
+      path: '/',
+    });
+  });
+
+  it('omits the domain when COOKIE_DOMAIN is not set', () => {
+    expect(getCookieOptions(true)).not.toHaveProperty('domain');
   });
 });
 
