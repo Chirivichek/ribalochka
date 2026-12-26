@@ -4,7 +4,7 @@
   "author": "Atmosphoria Software",
   "private": true,
   "scripts": {
-    "build": "npm run lint && tsc -b && nest build",
+    "build": "prisma generate && npm run lint && tsc -b && nest build",
     "start:prod": "node -r tsconfig-paths/register dist/src/main.js",
     "vercel-build": "yarn prisma generate && yarn build",
     "format": "prettier --write \"src/**/*.ts\"",
