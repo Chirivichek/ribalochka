@@ -39,6 +39,22 @@ import {
   resolveEquippedGear,
 } from '@/common/utils/gear.util';
 
+export type RenderErrorKind = 'webgl' | 'generic';
+
+/**
+ * A PixiJS init failure mentioning WebGL / adapter / context means the
+ * browser denied us a rendering context (hardware acceleration off,
+ * strict WebGL blocking) — the player needs those exact steps, not a
+ * generic "try again".
+ */
+function classifyRenderError(error: unknown): RenderErrorKind {
+  const name = error instanceof Error ? error.name : '';
+  const message = error instanceof Error ? error.message : String(error);
+  return /webgl|adapter|context/i.test(`${name} ${message}`)
+    ? 'webgl'
+    : 'generic';
+}
+
 /** Gear, line and bait from the profile. */
 function applyPlayerToScene(scene: LakeScene, player: IPlayerProfile): void {
   const gear = resolveEquippedGear(player);
@@ -79,6 +95,8 @@ export function useGameScene({ currentLakeId }: UseGameSceneOptions) {
   }, [audio]);
 
   const [isLoading, setIsLoading] = useState(true);
+  const [renderError, setRenderError] = useState<RenderErrorKind | null>(null);
+  const [renderErrorText, setRenderErrorText] = useState<string | null>(null);
   const [debugActive, setDebugActive] = useState(false);
   const [isSnagActive, setIsSnagActive] = useState(false);
   const [isEchoSounderActive, setIsEchoSounderActive] = useState(false);
@@ -143,6 +161,8 @@ export function useGameScene({ currentLakeId }: UseGameSceneOptions) {
       if (!containerRef.current || !currentLakeId || !playerRef.current) return;
 
       setIsLoading(true);
+      setRenderError(null);
+      setRenderErrorText(null);
       const lakeConfig = getLakeById(currentLakeId);
       if (!lakeConfig) return;
 
@@ -538,13 +558,15 @@ export function useGameScene({ currentLakeId }: UseGameSceneOptions) {
 
     start().catch((error) => {
       if (!isMounted) return;
-      // E.g. the background failed to load: back to the menu instead of an
-      // endless loader.
+      // One log line, then a card over the game area instead of an endless
+      // loader / a silent bounce to the menu. The state change does not
+      // re-run this effect, so a failed init cannot loop or spam retries.
       console.error('Failed to load the lake', error);
-      dispatch(
-        addToast({ type: 'error', message: tRef.current('game.loadFailed') }),
+      setRenderError(classifyRenderError(error));
+      setRenderErrorText(
+        error instanceof Error ? error.message : String(error),
       );
-      exitLakeRef.current();
+      setIsLoading(false);
     });
 
     // ── Keyboard ──────────────────────────────────────────────────────────
@@ -608,5 +630,7 @@ export function useGameScene({ currentLakeId }: UseGameSceneOptions) {
     debugActive,
     isSnagActive,
     isEchoSounderActive,
+    renderError,
+    renderErrorText,
   };
 }

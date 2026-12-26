@@ -6,14 +6,22 @@ import { SnagMinigame } from '@/components/UI/SnagMinigame/SnagMinigame';
 import { SceneSync } from './SceneSync';
 import { CatchSync } from './CatchSync';
 import { LakeLoader } from './LakeLoader/LakeLoader';
+import { RenderErrorOverlay } from './RenderErrorOverlay';
 
 import styles from './GameCanvas.module.css';
 
 export function GameCanvas() {
   const currentLakeId = useAppSelector((s) => s.game.currentLakeId);
 
-  const { containerRef, sceneRef, isLoading, debugActive, isSnagActive } =
-    useGameScene({ currentLakeId });
+  const {
+    containerRef,
+    sceneRef,
+    isLoading,
+    debugActive,
+    isSnagActive,
+    renderError,
+    renderErrorText,
+  } = useGameScene({ currentLakeId });
 
   return (
     <div className={styles['game-canvas__wrapper']}>
@@ -29,8 +37,12 @@ export function GameCanvas() {
         <LakeLoader
           key={currentLakeId}
           lakeId={currentLakeId}
-          isVisible={isLoading}
+          isVisible={isLoading && !renderError}
         />
+
+        {renderError && (
+          <RenderErrorOverlay kind={renderError} errorText={renderErrorText} />
+        )}
         <HUD
           sceneRef={sceneRef}
           topOnly

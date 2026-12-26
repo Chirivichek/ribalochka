@@ -159,3 +159,12 @@ JWT_SECRET=<strong-secret>
   `localhost:5001` и бесконечные реконнекты в проде; гарды в `connectStatus`/`connectChat`/
   `connectGame`/`reconnectSocketsWithFreshAuth`). Проверка: `yarn build` в `client/` ✅,
   тесты клиента — 474 ✅; `server/` не тронут.
+- **2026-12-26** — Понятная ошибка инициализации PixiJS на клиенте: в `useGameScene` catch
+  (`Failed to load the lake`) теперь сохраняет `renderError: 'webgl' | 'generic' | null`
+  (классификация по подстрокам `WebGL`/`adapter`/`context` в имени/тексте ошибки) и текст ошибки,
+  гасит лоадер и не уходит в меню циклично. `GameCanvas` показывает `RenderErrorOverlay`
+  (тёмная карточка поверх вьюпорта): для `'webgl'` — заголовок «Не удалось запустить графику
+  (WebGL недоступен)», объяснение про аппаратное ускорение и 3 шага починки, кнопка
+  «Попробовать снова» (`location.reload()`); для `'generic'` — «Не удалось загрузить озеро»
+  с текстом ошибки и кнопкой «Обновить страницу». Проверка: `yarn build` в `client/` ✅,
+  тесты клиента — 477 ✅ (добавлен тест оверлея); `server/` не тронут.
