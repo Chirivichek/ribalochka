@@ -19,6 +19,11 @@ export class Game {
   private app!: Application;
   private currentScene: IScene | null = null;
   private isDestroyed = false;
+  /** True only once `app.init()` has resolved and the canvas is mounted. */
+  private isInitialized = false;
+  /** Guards against destroying the Pixi application twice. */
+  private isAppDestroyed = false;
+  private tickerHandler: ((ticker: { deltaMS: number }) => void) | null = null;
   private worker: Worker | null = null;
   private handleVisibilityChange: (() => void) | null = null;
 
@@ -34,22 +39,38 @@ export class Game {
       ? Math.min(window.devicePixelRatio || 2, 3)
       : Math.min(window.devicePixelRatio || 1, 2);
 
-    await this.app.init({
-      width: W,
-      height: H,
-      backgroundColor: 0x0d1b2a,
-      antialias: true,
-      resolution: maxResolution,
-      autoDensity: true,
-      roundPixels: false,
-      powerPreference: 'high-performance',
-      preference: 'webgl',
-    });
+    try {
+      // `preference: 'webgl'` keeps Pixi off WebGPU, whose adapter lookup
+      // crashes with "No available adapters" in some browsers.
+      // `autoStart: false`: the ticker must not run before init resolves —
+      // a StrictMode unmount in between would render on a half-built app.
+      await this.app.init({
+        width: W,
+        height: H,
+        backgroundColor: 0x0d1b2a,
+        antialias: true,
+        resolution: maxResolution,
+        autoDensity: true,
+        autoStart: false,
+        roundPixels: false,
+        powerPreference: 'high-performance',
+        preference: 'webgl',
+      });
+    } catch (error) {
+      // A failed init (e.g. no WebGL context) leaves a half-built app:
+      // tear it down instead of leaving its ticker/canvas behind.
+      this.destroyApp();
+      throw error;
+    }
 
+    // Unmounted while init was in flight (StrictMode, screen change):
+    // the app is fully built now, so destroying it here is safe.
     if (this.isDestroyed) {
-      this.app.destroy(false);
+      this.destroyApp();
       return;
     }
+
+    this.isInitialized = true;
 
     this.app.canvas.style.display = 'block';
     this.app.canvas.style.width = '100%';
@@ -59,11 +80,12 @@ export class Game {
     this.app.canvas.style.margin = '0';
     container.appendChild(this.app.canvas);
 
-    this.app.ticker.add((ticker) => {
-      if (!document.hidden) {
-        this.currentScene?.update(ticker.deltaMS / 1000);
-      }
-    });
+    this.tickerHandler = (ticker) => {
+      if (this.isDestroyed || document.hidden) return;
+      this.currentScene?.update(ticker.deltaMS / 1000);
+    };
+    this.app.ticker.add(this.tickerHandler);
+    this.app.ticker.start();
 
     this.worker = new BackgroundTimerWorker();
     this.worker.onmessage = (e: MessageEvent<{ dt: number }>) => {
@@ -96,6 +118,10 @@ export class Game {
   }
 
   async loadScene(scene: IScene): Promise<void> {
+    // Never touch the stage before init finished (or after destroy):
+    // the renderer/stage may not exist yet.
+    if (this.isDestroyed || !this.isInitialized) return;
+
     if (this.currentScene) {
       this.currentScene.destroy();
       this.app.stage.removeChildren();
@@ -133,33 +159,73 @@ export class Game {
     return this.app?.renderer?.height ?? 0;
   }
 
+  /**
+   * Tears the Pixi application down at most once, and only once it was
+   * actually initialized — destroying mid-init crashes the renderer
+   * ("Cannot read properties of undefined (reading 'push')"), and the
+   * in-flight init() destroys the app itself when it resolves.
+   */
+  private destroyApp(): void {
+    if (this.isAppDestroyed || !this.app) return;
+    this.isAppDestroyed = true;
+
+    try {
+      this.app.ticker?.stop();
+    } catch {
+      void 0;
+    }
+    try {
+      this.app.destroy(false);
+    } catch {
+      void 0;
+    }
+    this.isInitialized = false;
+  }
+
   destroy(): void {
+    if (this.isDestroyed) return;
     this.isDestroyed = true;
+
     if (this.handleVisibilityChange) {
       document.removeEventListener(
         'visibilitychange',
         this.handleVisibilityChange,
       );
+      this.handleVisibilityChange = null;
     }
     if (this.worker) {
       this.worker.terminate();
       this.worker = null;
     }
-    this.currentScene?.destroy();
-    this.currentScene = null;
     try {
-      if (this.app?.renderer && this.app.canvas) {
+      this.currentScene?.destroy();
+    } catch {
+      void 0;
+    }
+    this.currentScene = null;
+
+    try {
+      if (this.tickerHandler) {
+        this.app?.ticker?.remove(this.tickerHandler);
+        this.tickerHandler = null;
+      }
+      this.app?.ticker?.stop();
+    } catch {
+      void 0;
+    }
+    try {
+      if (this.app?.canvas) {
         this.app.canvas.remove();
       }
     } catch {
       void 0;
     }
-    try {
-      if (this.app && this.app.renderer) {
-        this.app.destroy(false);
-      }
-    } catch {
-      void 0;
+
+    if (this.isInitialized) {
+      this.destroyApp();
     }
+    // Not initialized yet: init() is still in flight (or failed). When it
+    // resolves it sees isDestroyed and calls destroyApp() itself; a failed
+    // init already went through destroyApp() in the catch above.
   }
 }

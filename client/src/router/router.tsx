@@ -36,6 +36,7 @@ const RouteHydrateFallback = () => (
 export const router = createBrowserRouter([
   {
     path: '/server-unavailable',
+    HydrateFallback: RouteHydrateFallback,
     lazy: Pages.ServerUnavailablePage,
     handle: {
       title: (t: TFunction) => `Fishoria | ${t('serverUnavailable.title')}`,
@@ -45,12 +46,13 @@ export const router = createBrowserRouter([
   },
   {
     path: '/',
-    element: <AuthLayout />,
     HydrateFallback: RouteHydrateFallback,
+    element: <AuthLayout />,
     errorElement: <ErrorElement />,
     children: [
       {
         path: '/welcome',
+        HydrateFallback: RouteHydrateFallback,
         lazy: Pages.LandingPage,
         handle: {
           title: (t: TFunction) => t('landing.title'),
@@ -59,6 +61,7 @@ export const router = createBrowserRouter([
       },
       {
         path: '/reset-password',
+        HydrateFallback: RouteHydrateFallback,
         lazy: Pages.ResetPasswordPage,
         handle: {
           title: (t: TFunction) =>
@@ -69,6 +72,7 @@ export const router = createBrowserRouter([
       },
       {
         path: '/privacy',
+        HydrateFallback: RouteHydrateFallback,
         lazy: Pages.PrivacyPage,
         handle: {
           title: (t: TFunction) => `Fishoria | ${t('privacy.title')}`,
@@ -78,6 +82,7 @@ export const router = createBrowserRouter([
       },
       {
         path: '/terms',
+        HydrateFallback: RouteHydrateFallback,
         lazy: Pages.TermsPage,
         handle: {
           title: (t: TFunction) => `Fishoria | ${t('terms.title')}`,
@@ -87,6 +92,7 @@ export const router = createBrowserRouter([
       },
       {
         path: '*',
+        HydrateFallback: RouteHydrateFallback,
         lazy: Pages.NotFoundPage,
         handle: {
           title: (t: TFunction) => `Fishoria | ${t('notFound.title')}`,
@@ -96,10 +102,12 @@ export const router = createBrowserRouter([
       },
       {
         path: '/',
+        HydrateFallback: RouteHydrateFallback,
         element: <App />,
         children: [
           {
             index: true,
+            HydrateFallback: RouteHydrateFallback,
             lazy: Pages.GamePage,
             handle: {
               title: 'Fishoria',
@@ -108,9 +116,11 @@ export const router = createBrowserRouter([
           },
           {
             element: <PageLayout />,
+            HydrateFallback: RouteHydrateFallback,
             children: [
               {
                 path: 'marketplace',
+                HydrateFallback: RouteHydrateFallback,
                 lazy: Pages.ShopPage,
                 handle: {
                   title: (t: TFunction) => `Fishoria | ${t('shop.title')}`,
@@ -119,6 +129,7 @@ export const router = createBrowserRouter([
               },
               {
                 path: 'keepnet',
+                HydrateFallback: RouteHydrateFallback,
                 lazy: Pages.InventoryPage,
                 handle: {
                   title: (t: TFunction) => `Fishoria | ${t('inventory.title')}`,
@@ -127,6 +138,7 @@ export const router = createBrowserRouter([
               },
               {
                 path: 'equipment',
+                HydrateFallback: RouteHydrateFallback,
                 lazy: Pages.GearPage,
                 handle: {
                   title: (t: TFunction) => `Fishoria | ${t('gear.title')}`,
@@ -135,6 +147,7 @@ export const router = createBrowserRouter([
               },
               {
                 path: 'statistics',
+                HydrateFallback: RouteHydrateFallback,
                 lazy: Pages.StatsPage,
                 handle: {
                   title: (t: TFunction) =>
@@ -144,6 +157,7 @@ export const router = createBrowserRouter([
               },
               {
                 path: 'settings',
+                HydrateFallback: RouteHydrateFallback,
                 lazy: Pages.SettingsPage,
                 handle: {
                   title: (t: TFunction) => `Fishoria | ${t('settings.title')}`,
@@ -152,6 +166,7 @@ export const router = createBrowserRouter([
               },
               {
                 path: 'guide',
+                HydrateFallback: RouteHydrateFallback,
                 lazy: Pages.GuidePage,
                 handle: {
                   title: (t: TFunction) => `Fishoria | ${t('guide.title')}`,
@@ -160,6 +175,7 @@ export const router = createBrowserRouter([
               },
               {
                 path: 'quests',
+                HydrateFallback: RouteHydrateFallback,
                 lazy: Pages.QuestsPage,
                 handle: {
                   title: (t: TFunction) => `Fishoria | ${t('quests.title')}`,
@@ -168,6 +184,7 @@ export const router = createBrowserRouter([
               },
               {
                 path: 'help',
+                HydrateFallback: RouteHydrateFallback,
                 lazy: Pages.HelpPage,
                 handle: {
                   title: (t: TFunction) => `Fishoria | ${t('help.title')}`,
@@ -176,6 +193,7 @@ export const router = createBrowserRouter([
               },
               {
                 path: 'news',
+                HydrateFallback: RouteHydrateFallback,
                 lazy: Pages.NewsPage,
                 handle: {
                   title: (t: TFunction) => `Fishoria | ${t('news.title')}`,
@@ -184,6 +202,7 @@ export const router = createBrowserRouter([
               },
               {
                 path: 'achievements',
+                HydrateFallback: RouteHydrateFallback,
                 lazy: Pages.AchievementsPage,
                 handle: {
                   title: (t: TFunction) =>
