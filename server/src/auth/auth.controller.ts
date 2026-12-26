@@ -34,6 +34,18 @@ export class AuthController {
     private readonly configService: ConfigService,
   ) {}
 
+  /**
+   * The XSRF-TOKEN value for this caller, also set as a cookie by
+   * CsrfMiddleware on this very request. Cross-origin SPAs (frontend and
+   * API on different sites) cannot read that cookie from document.cookie,
+   * so they fetch the token here once, cache it, and send it back as the
+   * `x-xsrf-token` header (double-submit). GET, so CsrfGuard skips it.
+   */
+  @Get('csrf')
+  csrf(@Req() req: Request) {
+    return { token: req.cookies?.['XSRF-TOKEN'] ?? null };
+  }
+
   @Post('refresh')
   @Throttle({ default: { limit: 10, ttl: 60000 } })
   async refresh(@Req() req: Request, @Res() res: Response) {

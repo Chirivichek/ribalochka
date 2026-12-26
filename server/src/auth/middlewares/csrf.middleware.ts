@@ -15,8 +15,14 @@ export class CsrfMiddleware implements NestMiddleware {
       const isProd = this.configService.get('NODE_ENV') === 'production';
       const cookieDomain = this.configService.get<string>('COOKIE_DOMAIN');
 
+      // Expose the fresh token on the request too: `GET /auth/csrf`
+      // returns it in the body for cross-origin clients, whose JS cannot
+      // read this cookie via document.cookie (it belongs to the API
+      // domain, e.g. Heroku, not the frontend's Workers domain).
+      req.cookies = { ...req.cookies, 'XSRF-TOKEN': token };
+
       res.cookie('XSRF-TOKEN', token, {
-        httpOnly: false, // Must be false so Axios can read it
+        httpOnly: false, // Same-origin clients read it; cross-origin use /auth/csrf
         ...getCookieOptions(isProd, cookieDomain),
       });
     }
