@@ -1,4 +1,10 @@
-import { Application } from 'pixi.js';
+import {
+  Application,
+  RendererType,
+  ResizePlugin,
+  TickerPlugin,
+  WebGLRenderer,
+} from 'pixi.js';
 
 import type { IScene } from '@/common/types';
 
@@ -19,7 +25,7 @@ export class Game {
   private app!: Application;
   private currentScene: IScene | null = null;
   private isDestroyed = false;
-  /** True only once `app.init()` has resolved and the canvas is mounted. */
+  /** True only once the renderer has initialized and the canvas is mounted. */
   private isInitialized = false;
   /** Guards against destroying the Pixi application twice. */
   private isAppDestroyed = false;
@@ -40,22 +46,43 @@ export class Game {
       : Math.min(window.devicePixelRatio || 1, 2);
 
     try {
-      // `preference: 'webgl'` keeps Pixi off WebGPU, whose adapter lookup
-      // crashes with "No available adapters" in some browsers.
-      // `autoStart: false`: the ticker must not run before init resolves —
-      // a StrictMode unmount in between would render on a half-built app.
-      await this.app.init({
+      // The WebGL renderer is created directly instead of going through
+      // `app.init()`/`autoDetectRenderer`: when Pixi's WebGL probe fails
+      // it falls through to WebGPU, which logs "No available adapters"
+      // (and a WebGPU renderer breaks on this engine's GlProgram-based
+      // effects, crashing the batcher with "reading 'push'"). Constructing
+      // WebGLRenderer ourselves skips the probe entirely — either we get
+      // a real WebGL renderer or init throws cleanly below.
+      const renderer = new WebGLRenderer();
+      await renderer.init({
         width: W,
         height: H,
         backgroundColor: 0x0d1b2a,
         antialias: true,
         resolution: maxResolution,
         autoDensity: true,
-        autoStart: false,
         roundPixels: false,
         powerPreference: 'high-performance',
-        preference: 'webgl',
       });
+
+      if (renderer.type !== RendererType.WEBGL) {
+        throw new Error(
+          `Expected a WebGL renderer, got ${String(renderer.type)}`,
+        );
+      }
+
+      this.app.renderer = renderer;
+      // The plugins Application.init() would run, in the same order.
+      // TickerPlugin with `autoStart: false`: the ticker must not run
+      // before init resolves — a StrictMode unmount in between would
+      // render on a half-built app. It is started explicitly below,
+      // once the renderer and its systems are fully initialized.
+      ResizePlugin.init.call(this.app, {});
+      TickerPlugin.init.call(this.app, { autoStart: false });
+
+      if (!this.app.ticker) {
+        throw new Error('PixiJS ticker was not initialized');
+      }
     } catch (error) {
       // A failed init (e.g. no WebGL context) leaves a half-built app:
       // tear it down instead of leaving its ticker/canvas behind.

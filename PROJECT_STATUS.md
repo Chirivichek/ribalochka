@@ -148,3 +148,14 @@ JWT_SECRET=<strong-secret>
   роутах `client/src/router/router.tsx`, включая lazy-страницы и вложенные layout-роуты —
   одного корневого было недостаточно. Проверка: `yarn build` в `client/` ✅, тесты клиента — 474 ✅;
   `server/` не тронут.
+- **2026-12-26** — PixiJS краш остался на проде: по исходникам `node_modules/pixi.js` установлено, что
+  `autoDetectRenderer` при провале WebGL-пробы идёт в WebGPU (`requestAdapter` → `No available adapters`),
+  а WebGPU-рендерер несовместим с GlProgram-эффектами игры (краш батчера `reading 'push'`).
+  Поэтому `Game` больше не использует `app.init()`/autoDetect: `WebGLRenderer` создаётся и
+  инициализируется напрямую, проверяется `renderer.type === RendererType.WEBGL`, затем вручную
+  инициализируются те же плагины, что в `Application.init` (`ResizePlugin`, `TickerPlugin` с
+  `autoStart: false`), тикер стартует только после полной инициализации. Socket.IO: без явно
+  заданного `VITE_ONLINE_SERVER_URL` сокеты не подключаются вообще (убрана дефолтная
+  `localhost:5001` и бесконечные реконнекты в проде; гарды в `connectStatus`/`connectChat`/
+  `connectGame`/`reconnectSocketsWithFreshAuth`). Проверка: `yarn build` в `client/` ✅,
+  тесты клиента — 474 ✅; `server/` не тронут.

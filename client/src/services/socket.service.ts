@@ -1,7 +1,14 @@
 import { io, type Socket } from 'socket.io-client';
 
+// No URL in production builds (Cloudflare) means no online server: the
+// previous `localhost:5001` fallback made socket.io retry-loop against
+// the visitor's own machine and spam ERR_CONNECTION_REFUSED. Sockets are
+// still created lazily (autoConnect: false), but nothing connects unless
+// VITE_ONLINE_SERVER_URL is explicitly set.
 const ONLINE_SERVER_URL =
-  import.meta.env.VITE_ONLINE_SERVER_URL ?? 'http://localhost:5001';
+  import.meta.env.VITE_ONLINE_SERVER_URL?.trim() || null;
+
+const isOnlineServerConfigured = (): boolean => ONLINE_SERVER_URL !== null;
 
 let statusSocket: Socket | null = null;
 let chatSocket: Socket | null = null;
@@ -39,6 +46,7 @@ export function getChatSocket(): Socket {
 }
 
 export function connectStatus(): void {
+  if (!isOnlineServerConfigured()) return;
   const s = getStatusSocket();
   if (!s.connected) s.connect();
 }
@@ -48,6 +56,7 @@ export function disconnectStatus(): void {
 }
 
 export function connectChat(token?: string): void {
+  if (!isOnlineServerConfigured()) return;
   const s = getChatSocket();
   if (token) {
     s.auth = { token };
@@ -80,6 +89,7 @@ export function getGameSocket(): Socket {
 }
 
 export function connectGame(token?: string): void {
+  if (!isOnlineServerConfigured()) return;
   const s = getGameSocket();
   if (token) {
     s.auth = { token };
@@ -104,6 +114,7 @@ export function disconnectGame(): void {
  * (which closes the shared connection) and connect them again.
  */
 export function reconnectSocketsWithFreshAuth(): void {
+  if (!isOnlineServerConfigured()) return;
   const sockets = [statusSocket, chatSocket, gameSocket].filter(
     (s): s is Socket => !!s,
   );
